@@ -1,5 +1,4 @@
-from pathlib import Path
-
+import json
 from pathlib import Path
 
 from reference_checker import cli
@@ -93,3 +92,21 @@ def test_cli_enables_web_metadata_provider(monkeypatch, tmp_path: Path):
     assert exit_code == 0
     assert created_provider is not None, "Web metadata provider should be wired when flag is set"
     assert created_online_verifier is not None, "Online verifier should be wired when flag is set"
+
+
+def test_cli_reports_bundled_registry_match(tmp_path: Path):
+    manuscript = tmp_path / "manuscript.txt"
+    manuscript.write_text(
+        "A citation [1].\nReferences\n"
+        "[1] Doe J. Article title. Abstract and Applied Analysis. 2020;1(2):3-4.",
+        encoding="utf-8",
+    )
+    result = tmp_path / "results.json"
+
+    assert cli.main([str(manuscript), "--json-output", str(result)]) == 0
+    issues = json.loads(result.read_text(encoding="utf-8"))["issues"]
+    assert any(
+        issue["code"] == "predatory-db-journal"
+        and "Abstract and Applied Analysis" in issue["message"]
+        for issue in issues
+    )

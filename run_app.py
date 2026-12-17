@@ -27,6 +27,7 @@ def _configure_streamlit_runtime(selected_port: int) -> list[str]:
         "--server.address=127.0.0.1",
         f"--server.port={selected_port}",
         "--server.headless=false",
+        "--server.showEmailPrompt=false",
         "--browser.gatherUsageStats=false",
     ]
 

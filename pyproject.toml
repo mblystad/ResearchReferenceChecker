@@ -10,11 +10,14 @@ authors = [{name = "ResearchReferenceChecker"}]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "streamlit>=1.36.0",
+    "streamlit>=1.49.0",
     "pandas>=2.2.0",
     "pypdf>=4.2.0",
     "openpyxl>=3.1.0",
 ]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
 
 [project.scripts]
 reference-checker = "reference_checker.cli:main"
