@@ -6,7 +6,8 @@
 .\scripts\prepare_demo.ps1
 ```
 
-This installs dependencies, builds data, and runs tests.
+This installs dependencies and runs tests using the included datasets.
+Use `-RebuildData` only for a deliberate online refresh.
 
 ## 2. Launch app
 
@@ -33,6 +34,6 @@ This installs dependencies, builds data, and runs tests.
 If scripts are blocked:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\build_journal_abbreviation_db.py
+.\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe run_app.py
 ```

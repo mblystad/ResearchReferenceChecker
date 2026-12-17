@@ -122,11 +122,12 @@ class PredatoryDbProvider:
     def check_reference(self, reference: ReferenceEntry) -> List[ValidationIssue]:
         matches = self.match_reference(reference)
         issues: List[ValidationIssue] = []
-        seen = set()
+        seen: set[str] = set()
         for match in matches:
-            if match.record in seen:
+            record_key = match.record.entry_id or _record_fallback_key(match.record)
+            if record_key in seen:
                 continue
-            seen.add(match.record)
+            seen.add(record_key)
             issues.append(
                 ValidationIssue(
                     code=f"predatory-db-{match.record.entry_type}",

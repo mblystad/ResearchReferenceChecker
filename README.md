@@ -30,11 +30,11 @@ See [USER_QUICKSTART.md](./USER_QUICKSTART.md) for the short handout version.
 
 ## Run from source
 
-Requirements:
-- Windows
-- Python 3.11+
+You need a full checkout (or GitHub's **Download ZIP**) and Python 3.11+.
+The required registry and abbreviation files are included; no API key or data
+rebuild is needed. Run the commands below from the extracted repository root.
 
-Quick setup:
+On Windows (PowerShell):
 
 ```powershell
 python -m venv .venv
@@ -42,7 +42,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe run_app.py
 ```
 
-The app opens in your browser and runs locally on your machine.
+On macOS or Linux:
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python run_app.py
+```
+
+The app runs locally. If your browser does not open automatically, open the
+local URL printed in the terminal. Click **Load sample**, turn off **DOAJ lookup**
+to try the bundled checks without an external request, then click
+**Review references**.
 
 ## Demo helpers
 
@@ -55,8 +65,8 @@ The repo includes helper scripts for demo prep:
 
 `prepare_demo.ps1`:
 - creates `.venv` if missing
-- installs the project in editable mode
-- rebuilds abbreviation data
+- installs the project in editable mode, with test dependencies unless `-SkipTests` is used
+- uses the bundled data by default; pass `-RebuildData` only when refreshing the datasets from their online sources
 - runs tests unless `-SkipTests` is used
 
 `run_demo.ps1` launches the local app, or prints the launch command with `-NoLaunch`.
@@ -110,9 +120,11 @@ External data/services used by the project:
 
 ## Developer validation
 
-Run tests:
+Install the test extra, then run the suite from the repository root
+(use `.venv/bin/python` on macOS/Linux):
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
 .\.venv\Scripts\python.exe -m pytest -q tests --ignore-glob=pytest-cache-files-*
 ```
 

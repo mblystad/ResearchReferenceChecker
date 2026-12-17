@@ -12,7 +12,7 @@ It can help you:
 
 ## 2-minute workflow
 
-1. Open the app.
+1. Open the app. If you have the source checkout, follow [Run from source](README.md#run-from-source).
 2. Paste references, one per line.
 3. Click **Review references**.
 4. Read the **What to do next** column first.
