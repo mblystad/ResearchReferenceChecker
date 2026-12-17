@@ -13,6 +13,7 @@ The app can:
 - optionally check whether a parsed journal is listed in DOAJ
 - optionally add a Norwegian register search link
 - let users keep a local custom watchlist in `data/custom_watchlist.csv`
+- triage registry candidates in a manual review queue and export reviewer decisions
 - export review results to CSV or Excel
 
 Important:
@@ -53,6 +54,25 @@ The app runs locally. If your browser does not open automatically, open the
 local URL printed in the terminal. Click **Load sample**, turn off **DOAJ lookup**
 to try the bundled checks without an external request, then click
 **Review references**.
+
+## Manual review queue
+
+After **Review references**, open **Manual review queue** to inspect a candidate,
+its matched text, source and reason. **Exact match** means direct equality
+between a parsed name and a listed name after normalization, with no detected
+type/domain conflict. **Possible match** covers similar names, aliases,
+abbreviations, domains, raw-text mentions and detected conflicts.
+**Not verified** means no candidate was produced; the reason distinguishes
+checks that found no candidate from checks that were disabled or unavailable.
+These statuses are about list matching, not article existence, quality, or
+publisher legitimacy.
+
+Use **Confirm match** or **Dismiss match** for a specific candidate; this never
+edits the registries or changes the match evidence. Different candidate records
+and duplicate references are reviewed separately. **Download review queue CSV**
+includes all queue entries with their evidence and decisions, regardless of
+filters. Download before running another check or closing the session; decisions
+are not stored on disk by the app.
 
 ## Demo helpers
 

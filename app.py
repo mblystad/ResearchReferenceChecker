@@ -26,6 +26,11 @@ from reference_checker.predatory_db import PredatoryDbMatch, PredatoryDbProvider
 from reference_checker.doaj import DoajClient, DoajJournalMatch  # noqa: E402
 from reference_checker.normalization import extract_domain, normalize_text  # noqa: E402
 from reference_checker.reference_parser import ReferenceListParser  # noqa: E402
+from reference_checker.review_queue import (  # noqa: E402
+    CONFIRMED, DISMISSED, EXACT, PENDING, POSSIBLE, UNVERIFIED,
+    ReviewItem, build_review_items, review_csv,
+)
+
 
 
 BASIS_LABELS = {
@@ -1141,6 +1146,7 @@ def _build_rows(
     check_doaj: bool = False,
     check_custom_watchlist: bool = True,
     doaj_client: DoajClient | None = None,
+    queue: list[ReviewItem] | None = None,
 ) -> tuple[list[dict[str, str]], bool]:
     parser = ReferenceListParser()
     references = parser.parse(reference_text)
@@ -1165,7 +1171,7 @@ def _build_rows(
         )
 
     rows: list[dict[str, str]] = []
-    for ref in references:
+    for reference_number, ref in enumerate(references, start=1):
         norwegian_search = _norwegian_search_url(ref.journal) if include_norwegian_registry_link else ""
         pubpeer_lookup = _pubpeer_lookup_url(ref)
         doaj_status, doaj_title, doaj_link, doaj_query, doaj_lookup_method, doaj_candidates = _doaj_status_for_reference(
@@ -1199,6 +1205,15 @@ def _build_rows(
             if custom_db and check_custom_watchlist
             else []
         )
+        if queue is not None:
+            queue.extend(build_review_items(
+                reference_number, ref.raw_text,
+                registry_matches=matches, watchlist_matches=custom_matches,
+                registry_available=bool(provider and provider.records),
+                watchlist_available=bool(custom_db and custom_db.records),
+                registry_enabled=check_predatory_registry,
+                watchlist_enabled=check_custom_watchlist,
+            ))
         best = _pick_best_match(matches)
         best_custom = _pick_best_match(custom_matches)
         missing_fields = _missing_fields(ref)
@@ -1531,6 +1546,80 @@ def _logo_data_uri() -> str:
     return f"data:image/png;base64,{encoded}"
 
 
+def _reset_review_queue() -> None:
+    st.session_state.review_queue = []
+    st.session_state.review_decisions = {}
+    for key in ("queue_status", "queue_decision_filter", "queue_entry"):
+        st.session_state.pop(key, None)
+
+
+def _show_review_queue(items: list[ReviewItem], decisions: dict[str, str]) -> None:
+    if not items:
+        return
+    with st.expander("Manual review queue", expanded=True):
+        st.caption(
+            "Exact means a matching normalized name in a loaded list, not a verified publication "
+            "or a verdict about the journal. Possible matches need context; Not verified never means clear."
+        )
+        status = st.selectbox(
+            "Match status", ["All statuses", EXACT, POSSIBLE, UNVERIFIED], key="queue_status"
+        )
+        decision = st.selectbox(
+            "Decision filter", ["All decisions", PENDING, CONFIRMED, DISMISSED, "Not applicable"],
+            key="queue_decision_filter",
+        )
+        shown = {
+            item.queue_id: item for item in items
+            if (status == "All statuses" or item.status == status)
+            and (decision == "All decisions" or item.decision(decisions) == decision)
+        }
+        st.caption(f"Showing {len(shown)} of {len(items)} queue entries.")
+
+        def label(queue_id: str) -> str:
+            item = shown[queue_id]
+            target = _short_text(item.record_name or item.reference, max_len=75)
+            return f"{queue_id} · {item.status} · {target}"
+
+        if shown:
+            selected_id = st.selectbox("Queue entry", list(shown), format_func=label, key="queue_entry")
+            item = shown[selected_id]
+            st.code(item.reference, language="text")
+            if item.record_name:
+                st.text(f"Matched record: {item.record_name} ({item.record_type})")
+                if item.record_domain:
+                    st.text(f"Record domain: {item.record_domain}")
+                st.text(f"Evidence: {item.evidence}")
+                st.text(f"Source: {item.source}")
+                if item.source_url:
+                    st.text(item.source_url)
+            st.write(item.reason)
+            if item.status != UNVERIFIED:
+                st.caption("Confirm or dismiss this record match only, not the source's trustworthiness.")
+                confirm, dismiss, clear = st.columns(3)
+                if confirm.button("Confirm match"):
+                    decisions[item.queue_id] = CONFIRMED
+                    st.rerun()
+                if dismiss.button("Dismiss match"):
+                    decisions[item.queue_id] = DISMISSED
+                    st.rerun()
+                if clear.button("Clear decision", disabled=item.decision(decisions) == PENDING):
+                    decisions.pop(item.queue_id, None)
+                    st.rerun()
+            st.write(f"Reviewer decision: {item.decision(decisions)}")
+        else:
+            st.info("No queue entries match these filters.")
+        st.download_button(
+            "Download review queue CSV",
+            data=review_csv(items, decisions),
+            file_name="reference_review_queue.csv",
+            mime="text/csv",
+        )
+        st.caption(
+            "The CSV includes every entry, regardless of filters. Decisions live only in this browser session "
+            "and reset when you start another reference check or clear the input."
+        )
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Research Reference Checker",
@@ -1544,6 +1633,10 @@ def main() -> None:
         st.session_state.reference_text = ""
     if "analysis_rows" not in st.session_state:
         st.session_state.analysis_rows = None
+    if "review_queue" not in st.session_state:
+        st.session_state.review_queue = []
+    if "review_decisions" not in st.session_state:
+        st.session_state.review_decisions = {}
     if "analysis_ran" not in st.session_state:
         st.session_state.analysis_ran = False
     if "analysis_error" not in st.session_state:
@@ -1618,6 +1711,7 @@ def main() -> None:
             if st.button("Load sample", key="use_sample_data"):
                 st.session_state.reference_text = SAMPLE_TEXT
                 st.session_state.analysis_ran = False
+                _reset_review_queue()
 
         with clear_col:
             if st.button("Clear input", key="clear_input"):
@@ -1626,6 +1720,7 @@ def main() -> None:
                 st.session_state.analysis_ran = False
                 st.session_state.analysis_error = ""
                 st.session_state.analysis_notice = ""
+                _reset_review_queue()
 
         uploaded = st.file_uploader(
             "Upload TXT or CSV",
@@ -1928,6 +2023,7 @@ def main() -> None:
             action = st.form_submit_button("Review references")
 
         if action:
+            _reset_review_queue()
             run_settings = _check_settings(
                 predatory_registry=check_predatory_registry,
                 norwegian_registry=include_norwegian_registry_link,
@@ -1961,6 +2057,7 @@ def main() -> None:
                             status_box.write("2/3 Running selected checks")
                         else:
                             status_box.write("2/3 Checking reference completeness")
+                        review_queue: list[ReviewItem] = []
                         rows, pred_db_loaded = _build_rows(
                             reference_text,
                             fuzzy_threshold=float(fuzzy_threshold),
@@ -1971,6 +2068,7 @@ def main() -> None:
                             include_norwegian_registry_link=include_norwegian_registry_link,
                             check_doaj=check_doaj,
                             check_custom_watchlist=check_custom_watchlist,
+                            queue=review_queue,
                         )
                         progress.progress(85)
                         status_box.write("3/3 Preparing results")
@@ -1981,6 +2079,7 @@ def main() -> None:
                             expanded=False,
                         )
                     st.session_state.analysis_rows = rows
+                    st.session_state.review_queue = review_queue
                     st.session_state.analysis_pred_db_loaded = (
                         pred_db_loaded if check_predatory_registry else False
                     )
@@ -2095,6 +2194,8 @@ def main() -> None:
                     if analysis_settings.get("norwegian_registry"):
                         completeness_message += " A Norwegian register search link may still be shown for convenience."
                     st.caption(completeness_message)
+
+                _show_review_queue(st.session_state.review_queue, st.session_state.review_decisions)
 
                 view_name = _pick_view(analysis_settings)
                 filtered_df = _sort_for_review(_filter_rows(df, view_name).reset_index(drop=True))
