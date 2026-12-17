@@ -16,7 +16,8 @@ It can help you:
 2. Paste references, one per line.
 3. Click **Review references**.
 4. Read the **What to do next** column first.
-5. Open **Inspect reference** for any item you want to understand in more detail.
+5. Open **Manual review queue** to see why a record matched, then confirm or dismiss the match.
+6. Download the queue CSV before closing the app or reviewing another list.
 
 ## How to read the results
 
